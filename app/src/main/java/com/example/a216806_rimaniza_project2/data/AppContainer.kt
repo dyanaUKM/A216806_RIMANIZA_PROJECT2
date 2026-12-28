@@ -1,7 +1,9 @@
 package com.example.a216806_rimaniza_project2.data
 
 import android.content.Context
+import com.example.a216806_rimaniza_project2.cloud.AuthRepository
 import com.example.a216806_rimaniza_project2.cloud.CommunityRepository
+import com.example.a216806_rimaniza_project2.cloud.FirebaseAuthRepository
 import com.example.a216806_rimaniza_project2.cloud.FirebaseConfig
 import com.example.a216806_rimaniza_project2.cloud.FirestoreCommunityRepository
 import com.example.a216806_rimaniza_project2.location.LocationHelper
@@ -21,11 +23,13 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 //   2) Web API    -> hospitalRepository     (data live dari internet)
 //   3) Firestore  -> communityRepository    (data awam kat cloud)
 //   4) Sensor GPS -> locationHelper         (lokasi semasa)
+//   5) Firebase Auth -> authRepository      (login & register)
 interface AppContainer {
     val bumpTrackerRepository: BumpTrackerRepository
     val hospitalRepository: HospitalRepository
     val communityRepository: CommunityRepository
     val locationHelper: LocationHelper
+    val authRepository: AuthRepository
 }
 
 class AppDataContainer(private val context: Context) : AppContainer {
@@ -97,4 +101,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
 
     // ---------- 4) Sensor GPS ----------
     override val locationHelper: LocationHelper by lazy { LocationHelper(context) }
+
+    // ---------- 5) Firebase Authentication ----------
+    override val authRepository: AuthRepository by lazy {
+        FirebaseAuthRepository(FirebaseConfig.createAuth(context))
+    }
 }

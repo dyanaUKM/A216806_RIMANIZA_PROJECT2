@@ -77,7 +77,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     // Sensor GPS: Fused Location dari Google Play services
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    // Cloud: Firebase Firestore (BoM pilih versi yang serasi)
+    // Cloud: Firebase (BoM pilih versi yang serasi untuk semua library Firebase)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-firestore")   // Community
+    implementation("com.google.firebase:firebase-auth")        // Login & Register (Firebase Authentication)
 }

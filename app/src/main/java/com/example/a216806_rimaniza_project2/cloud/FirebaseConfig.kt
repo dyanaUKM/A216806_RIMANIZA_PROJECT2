@@ -9,10 +9,15 @@ package com.example.a216806_rimaniza_project2.cloud
 //
 // Kenapa tak guna plugin google-services? Kita initialize Firebase sendiri dalam kod
 // (FirebaseApp.initializeApp). Hasil sama, tapi kurang masalah versi Gradle.
+//
+// Firebase dalam app ni:
+//   Firestore -> Community (post, like, komen)
+//   Auth      -> Login & Register (email + password)
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 object FirebaseConfig {
@@ -24,10 +29,10 @@ object FirebaseConfig {
     val isConfigured: Boolean
         get() = !API_KEY.startsWith("PASTE") && !APP_ID.startsWith("PASTE") && !PROJECT_ID.startsWith("PASTE")
 
-    // Panggil sekali masa app start (dalam BumpTrackerApplication).
-    // Return Firestore, atau null kalau Firebase belum di-setup.
-    fun createFirestore(context: Context): FirebaseFirestore? {
-        if (!isConfigured) return null
+    // Initialize Firebase SEKALI je. Firestore dan Auth kongsi FirebaseApp yang sama.
+    // Return false kalau Firebase belum di-setup.
+    private fun initApp(context: Context): Boolean {
+        if (!isConfigured) return false
         if (FirebaseApp.getApps(context).isEmpty()) {
             val options = FirebaseOptions.Builder()
                 .setApiKey(API_KEY)
@@ -36,6 +41,14 @@ object FirebaseConfig {
                 .build()
             FirebaseApp.initializeApp(context, options)
         }
-        return FirebaseFirestore.getInstance()
+        return true
     }
+
+    // Firestore untuk Community. null kalau Firebase belum di-setup.
+    fun createFirestore(context: Context): FirebaseFirestore? =
+        if (initApp(context)) FirebaseFirestore.getInstance() else null
+
+    // PROJECT 2: Firebase Auth untuk Login & Register. null kalau Firebase belum di-setup.
+    fun createAuth(context: Context): FirebaseAuth? =
+        if (initApp(context)) FirebaseAuth.getInstance() else null
 }

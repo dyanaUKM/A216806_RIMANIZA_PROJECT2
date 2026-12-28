@@ -7,7 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 
 // ViewModel kita perlukan repository dalam constructor,
 // jadi kita kena bagi "factory" untuk cipta ViewModel tu.
-// PROJECT 2: tambah repository Web API, Firestore dan helper GPS.
+// PROJECT 2: tambah repository Web API, Firestore, helper GPS dan Firebase Auth.
 object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer {
@@ -16,7 +16,8 @@ object AppViewModelProvider {
                 repository = container.bumpTrackerRepository,
                 hospitalRepository = container.hospitalRepository,
                 communityRepository = container.communityRepository,
-                locationHelper = container.locationHelper
+                locationHelper = container.locationHelper,
+                authRepository = container.authRepository
             )
         }
     }

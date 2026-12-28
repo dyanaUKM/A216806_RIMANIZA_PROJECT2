@@ -2,7 +2,6 @@ package com.example.a216806_rimaniza_project2.screens
 
 // Screen pertama app: login, daftar akaun, atau masuk je jadi guest.
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +31,8 @@ fun LoginScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    // PROJECT 2: Firebase Auth perlukan internet, jadi tunjuk "Logging in…" masa tunggu.
+    var isLoading by remember { mutableStateOf(false) }
 
     // Box + Alignment.Center: semua benda duduk tengah-tengah skrin.
     Box(
@@ -101,14 +102,17 @@ fun LoginScreen(
 
                 Button(
                     onClick = {
-                        // LAB 5: akaun dicari dalam Room, result datang balik melalui callback.
+                        // PROJECT 2: Firebase Auth semak password, result datang balik melalui callback.
+                        isLoading = true
                         viewModel.login(email, password) { error ->
+                            isLoading = false
                             if (error == null) onLoginSuccess() else errorMessage = error
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Log in")
+                    Text(if (isLoading) "Logging in…" else "Log in")
                 }
 
                 TextButton(onClick = onCreateAccount, modifier = Modifier.fillMaxWidth()) {

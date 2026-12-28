@@ -1,7 +1,7 @@
 package com.example.a216806_rimaniza_project2.screens
 
 // Daftar akaun baru. LAB 5: akaun disimpan dalam Room (table users).
-// PROJECT 2: password mesti kuat. Senarai syarat keluar bawah kotak password,
+// PROJECT 2: akaun dicipta dalam Firebase Auth, profile dalam Room. Password mesti kuat. Senarai syarat keluar bawah kotak password,
 // tukar jadi ✓ satu-satu bila user menaip (live validation).
 
 import androidx.compose.foundation.background
@@ -35,6 +35,7 @@ fun RegisterScreen(
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }   // tunggu Firebase
 
     Box(
         modifier = Modifier
@@ -121,14 +122,17 @@ fun RegisterScreen(
 
                 Button(
                     onClick = {
-                        // LAB 5: akaun disimpan dalam Room, result datang balik melalui callback.
+                        // PROJECT 2: Firebase Auth cipta akaun, result datang balik melalui callback.
+                        isLoading = true
                         viewModel.register(name, email, password, confirmPassword) { error ->
+                            isLoading = false
                             if (error == null) onRegisterSuccess() else errorMessage = error
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Create account")
+                    Text(if (isLoading) "Creating account…" else "Create account")
                 }
             }
         }

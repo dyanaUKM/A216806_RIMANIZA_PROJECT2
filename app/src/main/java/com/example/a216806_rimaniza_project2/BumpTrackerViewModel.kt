@@ -2,7 +2,8 @@ package com.example.a216806_rimaniza_project2
 
 // SATU ViewModel untuk semua screen.
 // LAB 5: data simpan dalam Room melalui Repository. Tutup app & buka balik, data masih ada.
-// PROJECT 2: tambah Web API (hospital terdekat), sensor GPS, dan Firebase Firestore (Community).
+// PROJECT 2: tambah Web API (hospital terdekat), sensor GPS, Firebase Firestore (Community)
+//            dan Firebase Authentication (login & register).
 //
 // Aliran: UI -> ViewModel -> Repository -> DAO -> Room (SQLite)
 //         UI <- StateFlow  <- Flow      <- DAO (auto update bila table berubah)
@@ -13,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.a216806_rimaniza_project2.cloud.AuthRepository
 import com.example.a216806_rimaniza_project2.cloud.CommunityRepository
 import com.example.a216806_rimaniza_project2.data.BumpTrackerRepository
 import com.example.a216806_rimaniza_project2.data.HospitalRepository
@@ -60,7 +62,8 @@ class BumpTrackerViewModel(
     private val repository: BumpTrackerRepository,          // Room (data peribadi)
     private val hospitalRepository: HospitalRepository,     // Web API (internet)
     private val communityRepository: CommunityRepository,   // Firebase Firestore (cloud)
-    private val locationHelper: LocationHelper              // Sensor GPS
+    private val locationHelper: LocationHelper,             // Sensor GPS
+    private val authRepository: AuthRepository              // Firebase Auth (login & register)
 ) : ViewModel() {
 
     // ===== Snackbar =====
@@ -104,20 +107,32 @@ class BumpTrackerViewModel(
 
     fun dismissLoginPrompt() { showLoginPrompt = false }
 
-    // Baca Room kena guna coroutine, so result hantar balik guna onResult (null = berjaya).
+    // PROJECT 2: LOGIN guna FIREBASE AUTH.
+    // 1) Firebase semak email + password kat server.
+    // 2) Kalau betul, ambil profile (nama, isAdmin, emergency contact) dari Room.
+    // Result hantar balik guna onResult (null = berjaya).
     fun login(email: String, password: String, onResult: (String?) -> Unit) {
-        if (email.isBlank() || password.isBlank()) return onResult("Please enter your email and password.")
+        val cleanEmail = email.trim().lowercase()
+        if (cleanEmail.isBlank() || password.isBlank()) return onResult("Please enter your email and password.")
         viewModelScope.launch {
-            val user = repository.getUser(email.trim().lowercase())
-            if (user == null) {
-                onResult("No account found with this email.")   // email tak wujud
-            } else if (user.password != password) {
-                onResult("Incorrect password.")                 // password salah
-            } else {
-                startSession(user)
-                userMessage = if (user.isAdmin) "Logged in as admin" else "Welcome back, ${user.name}!"
-                onResult(null)
+            // --- 1) Firebase Auth ---
+            val error = authRepository.signIn(cleanEmail, password)
+            if (error != null) {
+                onResult(error)   // contoh: "Incorrect email or password."
+                return@launch
             }
+
+            // --- 2) Room: profile user ---
+            // Akaun ada dalam Firebase tapi takde dalam phone ni (contoh: install baru)?
+            // Buat profile baru dalam Room supaya app boleh simpan data dia.
+            var user = repository.getUser(cleanEmail)
+            if (user == null) {
+                user = UserEntity(email = cleanEmail, name = cleanEmail.substringBefore("@"), password = "")
+                repository.insertUser(user)
+            }
+            startSession(user)
+            userMessage = if (user.isAdmin) "Logged in as admin" else "Welcome back, ${user.name}!"
+            onResult(null)
         }
     }
 
@@ -135,7 +150,8 @@ class BumpTrackerViewModel(
     // Semua syarat lulus = password kuat.
     fun isStrongPassword(password: String): Boolean = passwordChecks(password).all { it.second }
 
-    // Register = akaun USER je. Admin tak register; akaun admin di-seed masa database dicipta.
+    // Register = akaun USER je. Admin tak register: akaun admin dicipta dalam Firebase Console,
+    // dan profile admin (isAdmin = 1) di-seed dalam Room masa database dicipta.
     fun register(
         name: String, email: String, password: String, confirm: String,
         onResult: (String?) -> Unit
@@ -151,15 +167,19 @@ class BumpTrackerViewModel(
         if (error != null) return onResult(error)
 
         viewModelScope.launch {
-            val user = UserEntity(email = cleanEmail, name = name.trim(), password = password)
-            // IGNORE: email dah wujud -> dapat -1.
-            if (repository.insertUser(user) == -1L) {
-                onResult("This email is already registered.")
-            } else {
-                startSession(user)
-                userMessage = "Account created. Welcome, ${user.name}!"
-                onResult(null)
+            // --- 1) Firebase Auth: cipta akaun (password disimpan kat server Firebase) ---
+            val authError = authRepository.register(cleanEmail, password)
+            if (authError != null) {
+                onResult(authError)   // contoh: "This email is already registered."
+                return@launch
             }
+
+            // --- 2) Room: simpan profile. Password TAK disimpan dalam phone (kosong). ---
+            val user = UserEntity(email = cleanEmail, name = name.trim(), password = "")
+            repository.insertUser(user)
+            startSession(repository.getUser(cleanEmail) ?: user)
+            userMessage = "Account created. Welcome, ${user.name}!"
+            onResult(null)
         }
     }
 
@@ -185,6 +205,7 @@ class BumpTrackerViewModel(
     fun logout() {
         currentEmail = null
         isAdmin = false
+        authRepository.signOut()   // PROJECT 2: logout dari Firebase Auth juga
         viewModelScope.launch { repository.clearSession() }
         noteInput = ""; newTaskInput = ""; weightInput = ""; kickCount = 0
         recordFilter = null; recordSearch = ""; recordSort = RecordSort.Newest
@@ -1016,9 +1037,14 @@ class BumpTrackerViewModel(
         }
 
         // (b) Buka balik app: kalau tadi ada yang login, terus masuk akaun tu.
+        // PROJECT 2: Firebase Auth pun mesti masih login akaun yang sama.
         viewModelScope.launch {
             repository.getSession()?.let { session ->
-                repository.getUser(session.email)?.let { startSession(it) }
+                if (authRepository.currentEmail == session.email) {
+                    repository.getUser(session.email)?.let { startSession(it) }
+                } else {
+                    repository.clearSession()   // Firebase dah logout -> kena login semula
+                }
             }
         }
     }
