@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PROJECT 2: folder yang app kamera boleh tulis (Bump Diary).
+     files-path = context.filesDir, jadi "bump/" = filesDir/bump -->
+<paths>
+    <files-path name="bump_photos" path="bump/" />
+</paths>
